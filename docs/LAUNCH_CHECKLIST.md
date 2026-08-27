@@ -11,8 +11,11 @@
 
 ## Domain and security
 
-- Add the exact apex and `www` records in `docs/DNS_CHECKLIST.md`. Both names are already attached to Sites and are waiting for DNS.
+- Deploy and approve the temporary Netlify address before connecting the custom domain.
+- Follow `docs/NETLIFY_DEPLOYMENT.md` and use only the project specific DNS records shown by Netlify.
+- Remove the custom names from the previous Sites hosting project before changing DNS.
 - Keep the apex domain canonical and redirect `www` to the apex domain after certificate activation.
+- Set `SITE_LAUNCHED=true` only for Netlify Production after both domain names, every other used subdomain and HTTPS are active, then redeploy.
 - Confirm HTTPS and the final certificate before enabling long duration HSTS.
 - Recheck the Content Security Policy after any future analytics, maps or form provider is added.
 

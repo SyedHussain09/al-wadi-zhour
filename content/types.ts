@@ -161,6 +161,9 @@ export interface SiteContent {
     contactRequired: string;
     invalidEmail: string;
     invalidPhone: string;
+    countRange: string;
+    adultsRange: string;
+    childrenRange: string;
     required: string;
     continue: string;
     generalAction: string;

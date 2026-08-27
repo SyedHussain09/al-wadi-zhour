@@ -363,6 +363,7 @@ summary:focus-visible,
 .more-fields > .field-grid { padding-block: 24px 30px; }
 .enquiry-submit { display: flex; align-items: center; justify-content: space-between; gap: 30px; margin-block-start: 28px; padding-block-start: 24px; border-block-start: 1px solid var(--border); }
 .enquiry-submit p { max-width: 600px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.enquiry-submit .button:disabled { cursor: wait; opacity: 0.64; }
 .form-status { margin: 18px 0 0; color: var(--emerald); font-size: 12px; }
 .form-status a { text-decoration: underline; }
 .general-enquiry { min-height: 150px; display: flex; align-items: center; justify-content: space-between; gap: 30px; }

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { BUSINESS } from '@/config/business';
+import { IS_PUBLIC_LAUNCH } from '@/config/deployment';
 import { CONTENT, isLocale } from '@/content';
 import { SiteHeader } from '@/components/SiteHeader';
 import { SiteFooter } from '@/components/SiteFooter';
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
   applicationName: BUSINESS.brandName,
   icons: { icon: '/favicon.ico', apple: '/apple-touch-icon.png' },
   manifest: '/manifest.webmanifest',
-  robots: { index: true, follow: true },
+  robots: IS_PUBLIC_LAUNCH ? { index: true, follow: true } : { index: false, follow: false },
 };
 
 export const viewport: Viewport = {

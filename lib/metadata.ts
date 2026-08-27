@@ -20,7 +20,7 @@ export function buildMetadata({ locale, title, description, slug }: MetadataInpu
       languages: {
         'en-AE': localePath('en', slug),
         'ar-AE': localePath('ar', slug),
-        'x-default': localePath('en', slug),
+        'x-default': slug ? localePath('en', slug) : '/',
       },
     },
     openGraph: {

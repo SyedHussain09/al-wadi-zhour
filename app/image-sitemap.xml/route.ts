@@ -4,10 +4,10 @@ import { BUSINESS } from '@/config/business';
 const pages = [
   { path: '/en', images: [ASSETS.homeHero.src, ASSETS.workforceRequirement.src, ASSETS.travelConsultation.src, ASSETS.contactGateway.src] },
   { path: '/ar', images: [ASSETS.homeHero.src, ASSETS.workforceRequirement.src, ASSETS.travelConsultation.src, ASSETS.contactGateway.src] },
-  { path: '/en/manpower', images: [ASSETS.workforceOperations.src, ASSETS.workforceReadiness.src, ASSETS.workforceWorkshop.src] },
-  { path: '/ar/manpower', images: [ASSETS.workforceOperations.src, ASSETS.workforceReadiness.src, ASSETS.workforceWorkshop.src] },
-  { path: '/en/travel', images: [ASSETS.travelAirport.src, ASSETS.travelPlanning.src, ASSETS.travelFamily.src] },
-  { path: '/ar/travel', images: [ASSETS.travelAirport.src, ASSETS.travelPlanning.src, ASSETS.travelFamily.src] },
+  { path: '/en/manpower', images: [ASSETS.workforceOperations.src, ASSETS.workforceReadiness.src] },
+  { path: '/ar/manpower', images: [ASSETS.workforceOperations.src, ASSETS.workforceReadiness.src] },
+  { path: '/en/travel', images: [ASSETS.travelAirport.src, ASSETS.travelPlanning.src] },
+  { path: '/ar/travel', images: [ASSETS.travelAirport.src, ASSETS.travelPlanning.src] },
   { path: '/en/about', images: [ASSETS.consultancyOffice.src] },
   { path: '/ar/about', images: [ASSETS.consultancyOffice.src] },
 ] as const;

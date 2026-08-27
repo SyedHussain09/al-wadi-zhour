@@ -13,7 +13,7 @@ export function TestimonialCarousel({ items, locale }: { items: Testimonial[]; l
   const [announcement, setAnnouncement] = useState('');
   const railRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ pointerId: number; startX: number; startScroll: number } | null>(null);
-  const resumeRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
+  const resumeRef = useRef<number | null>(null);
   const rtl = locale === 'ar';
 
   const show = useCallback((nextIndex: number, manual = false) => {

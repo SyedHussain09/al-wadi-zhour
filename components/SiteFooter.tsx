@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import { Suspense } from 'react';
 import { BUSINESS, COMPLIANCE, SOCIAL_LINKS, type Locale } from '@/config/business';
 import type { SiteContent } from '@/content/types';
 import { buildWhatsAppUrl } from '@/lib/whatsapp';
@@ -34,7 +35,9 @@ export function SiteFooter({ locale, content }: { locale: Locale; content: SiteC
             <a href={`/${locale}/privacy`}>{content.footer.privacy}</a>
             <a href={`/${locale}/terms`}>{content.footer.terms}</a>
             <a href={`/${locale}/contact`}>{content.nav.contact}</a>
-            <FooterLanguageSwitch locale={locale} label={content.nav.switchLanguage} />
+            <Suspense fallback={<a href={`/${locale === 'en' ? 'ar' : 'en'}`}>{content.nav.switchLanguage}</a>}>
+              <FooterLanguageSwitch locale={locale} label={content.nav.switchLanguage} />
+            </Suspense>
           </div>
         </div>
       </div>

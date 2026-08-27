@@ -12,7 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     alternates: { languages: {
       'en-AE': `${BUSINESS.domain}/en${route}`,
       'ar-AE': `${BUSINESS.domain}/ar${route}`,
-      'x-default': `${BUSINESS.domain}/en${route}`,
+      'x-default': route === '' ? BUSINESS.domain : `${BUSINESS.domain}/en${route}`,
     } },
   })));
   return [{

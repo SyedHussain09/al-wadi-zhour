@@ -38,16 +38,20 @@ export function EnquiryGateway({ locale, content, defaultService = 'workforce' }
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [readyUrl, setReadyUrl] = useState('');
   const [status, setStatus] = useState('');
+  const [hydrated, setHydrated] = useState(false);
   const started = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     const requestedService = new URLSearchParams(window.location.search).get('service');
-    if (requestedService === 'workforce' || requestedService === 'travel' || requestedService === 'general') {
-      const frame = window.requestAnimationFrame(() => setService(requestedService));
-      return () => window.cancelAnimationFrame(frame);
-    }
+    const frame = window.requestAnimationFrame(() => {
+      setHydrated(true);
+      if (requestedService === 'workforce' || requestedService === 'travel' || requestedService === 'general') {
+        setService(requestedService);
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   const emirates = BUSINESS.coverage[locale];
@@ -98,6 +102,7 @@ export function EnquiryGateway({ locale, content, defaultService = 'workforce' }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!hydrated) return;
     const nextErrors: Record<string, string> = {};
     const required = (name: string) => {
       if (!values[name]?.trim()) nextErrors[name] = content.enquiry.required;
@@ -109,7 +114,7 @@ export function EnquiryGateway({ locale, content, defaultService = 'workforce' }
       required('roles');
       required('count');
       const count = normalizeDigits(values.count ?? '');
-      if (count && (!/^\d+$/.test(count) || Number(count) < 1)) nextErrors.count = content.enquiry.required;
+      if (count && (!/^\d+$/.test(count) || Number(count) < 1 || Number(count) > 999)) nextErrors.count = content.enquiry.countRange;
     }
     if (service === 'travel') {
       required('origin');
@@ -117,8 +122,8 @@ export function EnquiryGateway({ locale, content, defaultService = 'workforce' }
       required('adults');
       const adults = normalizeDigits(values.adults ?? '');
       const children = normalizeDigits(values.children ?? '');
-      if (adults && (!/^\d+$/.test(adults) || Number(adults) < 1)) nextErrors.adults = content.enquiry.required;
-      if (children && (!/^\d+$/.test(children) || Number(children) < 0)) nextErrors.children = content.enquiry.required;
+      if (adults && (!/^\d+$/.test(adults) || Number(adults) < 1 || Number(adults) > 99)) nextErrors.adults = content.enquiry.adultsRange;
+      if (children && (!/^\d+$/.test(children) || Number(children) < 0 || Number(children) > 99)) nextErrors.children = content.enquiry.childrenRange;
       const today = todayIso();
       if (values.departureDate && values.departureDate < today) nextErrors.departureDate = content.enquiry.datePast;
       if (values.returnDate && values.returnDate < today) nextErrors.returnDate = content.enquiry.datePast;
@@ -200,6 +205,7 @@ export function EnquiryGateway({ locale, content, defaultService = 'workforce' }
   const optional = <small>{content.enquiry.optional}</small>;
   const requiredMark = <small className="required-mark">{content.enquiry.requiredLabel}</small>;
   const contactGuidanceId = `${service}-contact-guidance`;
+  const fallbackWhatsApp = buildWhatsAppUrl({ service: 'general', locale });
 
   return (
     <div className="enquiry-gateway">
@@ -224,7 +230,8 @@ export function EnquiryGateway({ locale, content, defaultService = 'workforce' }
       </div>
 
       <div id="enquiry-panel" role="tabpanel" aria-labelledby={`enquiry-tab-${service}`} className={`enquiry-panel service-${service}`}>
-        <form onSubmit={submit} noValidate>
+        <noscript><p className="form-status"><a href={fallbackWhatsApp}>{content.nav.whatsapp}</a></p></noscript>
+        <form onSubmit={submit} noValidate inert={!hydrated} aria-busy={!hydrated}>
           {Object.keys(errors).length > 0 && (
             <div ref={errorRef} className="error-summary" role="alert" tabIndex={-1}>{content.enquiry.required}</div>
           )}
@@ -253,7 +260,7 @@ export function EnquiryGateway({ locale, content, defaultService = 'workforce' }
                 </label>
                 <label>
                   <span>{content.enquiry.count} {requiredMark}</span>
-                  <input name="count" type="text" inputMode="numeric" pattern="[0-9٠-٩]*" required aria-required="true" value={values.count ?? ''} onChange={(event) => update('count', event.target.value)} aria-invalid={Boolean(errors.count)} aria-describedby={describedBy('count')} />
+                  <input name="count" type="text" inputMode="numeric" pattern="[0-9٠-٩]*" maxLength={3} required aria-required="true" value={values.count ?? ''} onChange={(event) => update('count', event.target.value)} aria-invalid={Boolean(errors.count)} aria-describedby={describedBy('count')} />
                   {fieldError('count')}
                 </label>
               </>
@@ -273,7 +280,7 @@ export function EnquiryGateway({ locale, content, defaultService = 'workforce' }
                 </label>
                 <label>
                   <span>{content.enquiry.adults} {requiredMark}</span>
-                  <input name="adults" type="text" inputMode="numeric" pattern="[0-9٠-٩]*" required aria-required="true" value={values.adults ?? ''} onChange={(event) => update('adults', event.target.value)} aria-invalid={Boolean(errors.adults)} aria-describedby={describedBy('adults')} />
+                  <input name="adults" type="text" inputMode="numeric" pattern="[0-9٠-٩]*" maxLength={2} required aria-required="true" value={values.adults ?? ''} onChange={(event) => update('adults', event.target.value)} aria-invalid={Boolean(errors.adults)} aria-describedby={describedBy('adults')} />
                   {fieldError('adults')}
                 </label>
               </>
@@ -326,7 +333,7 @@ export function EnquiryGateway({ locale, content, defaultService = 'workforce' }
                   <>
                     <label><span>{content.enquiry.departureDate}</span><input name="departureDate" type="date" value={values.departureDate ?? ''} onChange={(event) => update('departureDate', event.target.value)} aria-invalid={Boolean(errors.departureDate)} aria-describedby={describedBy('departureDate')} />{fieldError('departureDate')}</label>
                     <label><span>{content.enquiry.returnDate}</span><input name="returnDate" type="date" value={values.returnDate ?? ''} onChange={(event) => update('returnDate', event.target.value)} aria-invalid={Boolean(errors.returnDate)} aria-describedby={describedBy('returnDate')} />{fieldError('returnDate')}</label>
-                    <label><span>{content.enquiry.children}</span><input name="children" type="text" inputMode="numeric" pattern="[0-9٠-٩]*" value={values.children ?? ''} onChange={(event) => update('children', event.target.value)} aria-invalid={Boolean(errors.children)} aria-describedby={describedBy('children')} />{fieldError('children')}</label>
+                    <label><span>{content.enquiry.children}</span><input name="children" type="text" inputMode="numeric" pattern="[0-9٠-٩]*" maxLength={2} value={values.children ?? ''} onChange={(event) => update('children', event.target.value)} aria-invalid={Boolean(errors.children)} aria-describedby={describedBy('children')} />{fieldError('children')}</label>
                     <label>
                       <span>{content.enquiry.tripType}</span>
                       <select name="tripType" value={values.tripType ?? ''} onChange={(event) => update('tripType', event.target.value)}>
@@ -353,7 +360,7 @@ export function EnquiryGateway({ locale, content, defaultService = 'workforce' }
 
           <div className="enquiry-submit">
             <p>{content.common.externalWhatsApp}</p>
-            <button className={`button ${service === 'travel' ? 'button-blue' : 'button-emerald'}`} type="submit">{content.enquiry.continue}<span aria-hidden="true">{arrow}</span></button>
+            <button className={`button ${service === 'travel' ? 'button-blue' : 'button-emerald'}`} type="submit" disabled={!hydrated}>{content.enquiry.continue}<span aria-hidden="true">{arrow}</span></button>
           </div>
           {status && (
             <p className="form-status" role="status">
