@@ -7,6 +7,15 @@ export const metadata: Metadata = {
   description: 'Workforce consultancy and travel enquiry support across the UAE.',
   alternates: { canonical: '/', languages: { 'en-AE': '/en', 'ar-AE': '/ar', 'x-default': '/' } },
   icons: { icon: '/favicon.ico', apple: '/apple-touch-icon.png' },
+  openGraph: {
+    type: 'website',
+    siteName: 'AL WADI ZHOUR',
+    url: '/',
+    title: 'AL WADI ZHOUR',
+    description: 'Workforce consultancy and travel enquiry support across the UAE.',
+    images: [{ url: '/images/og-en.png', width: 1200, height: 630, alt: 'AL WADI ZHOUR' }],
+  },
+  twitter: { card: 'summary_large_image', images: ['/images/og-en.png'] },
 };
 
 export default function EntryLayout({ children }: Readonly<{ children: React.ReactNode }>) {

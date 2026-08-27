@@ -1,14 +1,14 @@
 'use client';
 
 import Image from 'next/image';
-import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BUSINESS, type Locale } from '@/config/business';
 import type { SiteContent } from '@/content/types';
 import { pairedLocalePath } from '@/lib/routes';
 import { buildWhatsAppUrl } from '@/lib/whatsapp';
 import { trackSafeEvent } from '@/lib/analytics';
+import { sequenceNumber } from '@/lib/locale';
 
 export function SiteHeader({ locale, content }: { locale: Locale; content: SiteContent }) {
   const [open, setOpen] = useState(false);
@@ -41,15 +41,15 @@ export function SiteHeader({ locale, content }: { locale: Locale; content: SiteC
   }, []);
 
   useEffect(() => {
-    const main = document.querySelector<HTMLElement>('[data-page-content]');
+    const inertTargets = Array.from(document.querySelectorAll<HTMLElement>('[data-inert-when-menu]'));
     if (!open) {
       document.body.style.overflow = '';
-      main?.removeAttribute('inert');
+      inertTargets.forEach((target) => target.removeAttribute('inert'));
       return;
     }
 
     document.body.style.overflow = 'hidden';
-    main?.setAttribute('inert', '');
+    inertTargets.forEach((target) => target.setAttribute('inert', ''));
     const first = dialogRef.current?.querySelector<HTMLElement>('[data-first]');
     first?.focus();
 
@@ -82,7 +82,7 @@ export function SiteHeader({ locale, content }: { locale: Locale; content: SiteC
     window.addEventListener('resize', onResize);
     return () => {
       document.body.style.overflow = '';
-      main?.removeAttribute('inert');
+      inertTargets.forEach((target) => target.removeAttribute('inert'));
       document.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('resize', onResize);
     };
@@ -96,41 +96,44 @@ export function SiteHeader({ locale, content }: { locale: Locale; content: SiteC
     { href: `/${locale}/contact`, label: content.nav.contact },
   ];
   const whatsapp = buildWhatsAppUrl({ service: 'general', locale });
+  const rememberLanguage = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (window.location.hash) event.currentTarget.href = `${languageHref}${window.location.hash}`;
+    window.localStorage.setItem('preferred_locale', otherLocale);
+    document.cookie = `preferred_locale=${otherLocale}; path=/; max-age=31536000; samesite=lax`;
+    trackSafeEvent('language_switched', { locale, pagePath: pathname });
+  };
+  const directionArrow = locale === 'ar' ? '↖' : '↗';
 
   return (
     <>
       <a className="skip-link" href="#main-content">{locale === 'ar' ? 'انتقل إلى المحتوى' : 'Skip to content'}</a>
-      <header className={`shell-header${scrolled ? ' is-scrolled' : ''}`}>
-        <Link className="shell-brand" href={`/${locale}`} aria-label={`${BUSINESS.brandName} ${content.nav.home}`}>
+      <header className={`shell-header${scrolled ? ' is-scrolled' : ''}`} data-inert-when-menu>
+        <a className="shell-brand" href={`/${locale}`} aria-label={`${BUSINESS.brandName} ${content.nav.home}`}>
           <Image src="/icon-192.png" alt="" width={52} height={52} priority />
           <span>
             <strong>{BUSINESS.brandName}</strong>
             <small>{locale === 'ar' ? 'استشارات إدارية' : 'Management Consultancies'}</small>
           </span>
-        </Link>
+        </a>
 
         <nav className="desktop-nav" aria-label={locale === 'ar' ? 'التنقل الرئيسي' : 'Primary navigation'}>
           {navItems.map((item) => (
-            <Link key={item.href} href={item.href} aria-current={pathname === item.href ? 'page' : undefined}>
+            <a key={item.href} href={item.href} aria-current={pathname === item.href ? 'page' : undefined}>
               {item.label}
-            </Link>
+            </a>
           ))}
         </nav>
 
         <div className="header-tools">
-          <Link
+          <a
             className="language-link"
             href={languageHref}
             lang={otherLocale}
             hrefLang={otherLocale}
-            onClick={() => {
-              window.localStorage.setItem('preferred_locale', otherLocale);
-              document.cookie = `preferred_locale=${otherLocale}; path=/; max-age=31536000; samesite=lax`;
-              trackSafeEvent('language_switched', { locale, pagePath: pathname });
-            }}
+            onClick={rememberLanguage}
           >
             {content.nav.switchLanguage}
-          </Link>
+          </a>
           <a
             className="header-whatsapp"
             href={whatsapp}
@@ -155,7 +158,7 @@ export function SiteHeader({ locale, content }: { locale: Locale; content: SiteC
       </header>
 
       <div className={`mobile-menu-layer${open ? ' is-open' : ''}`} aria-hidden={!open}>
-        <button className="menu-backdrop" type="button" tabIndex={open ? 0 : -1} aria-label={content.nav.close} onClick={() => close()} />
+        <button className="menu-backdrop" type="button" tabIndex={-1} aria-label={content.nav.close} onClick={() => close()} />
         <div id="mobile-navigation" ref={dialogRef} className="mobile-menu" role="dialog" aria-modal="true" aria-label={content.nav.menu}>
           <div className="mobile-menu-head">
             <span>{BUSINESS.brandName}</span>
@@ -163,13 +166,13 @@ export function SiteHeader({ locale, content }: { locale: Locale; content: SiteC
           </div>
           <nav aria-label={content.nav.menu}>
             {navItems.map((item, index) => (
-              <Link key={item.href} href={item.href} onClick={() => close(false)} aria-current={pathname === item.href ? 'page' : undefined}>
-                <span>0{index + 1}</span>{item.label}<b aria-hidden="true">↗</b>
-              </Link>
+              <a key={item.href} href={item.href} aria-current={pathname === item.href ? 'page' : undefined}>
+                <span>{sequenceNumber(locale, index + 1)}</span>{item.label}<b aria-hidden="true">{directionArrow}</b>
+              </a>
             ))}
           </nav>
           <div className="mobile-menu-actions">
-            <Link href={languageHref} lang={otherLocale} onClick={() => close(false)}>{content.nav.switchLanguage}</Link>
+            <a href={languageHref} lang={otherLocale} hrefLang={otherLocale} onClick={rememberLanguage}>{content.nav.switchLanguage}</a>
             <a href={whatsapp} target="_blank" rel="noopener noreferrer">{content.whatsapp.general}</a>
           </div>
           <address>

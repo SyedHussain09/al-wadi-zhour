@@ -2,6 +2,7 @@ import Image from 'next/image';
 import { ASSETS } from '@/config/assets';
 import { BUSINESS, type Locale } from '@/config/business';
 import type { SiteContent } from '@/content/types';
+import { sequenceNumber } from '@/lib/locale';
 
 export function AboutPage({ locale, content }: { locale: Locale; content: SiteContent }) {
   const data = content.about;
@@ -13,7 +14,7 @@ export function AboutPage({ locale, content }: { locale: Locale; content: SiteCo
       </section>
       <section className="about-focus section-shell" data-reveal>
         <div><p className="micro-label">{data.focusTitle}</p><h2>{data.focusBody}</h2></div>
-        <div className="principle-grid">{data.principles.map((item, index) => <article key={item.title}><span>0{index + 1}</span><h3>{item.title}</h3><p>{item.body}</p></article>)}</div>
+        <div className="principle-grid">{data.principles.map((item, index) => <article key={item.title}><span>{sequenceNumber(locale, index + 1)}</span><h3>{item.title}</h3><p>{item.body}</p></article>)}</div>
       </section>
       <section className="company-facts" data-reveal>
         <div className="section-shell">

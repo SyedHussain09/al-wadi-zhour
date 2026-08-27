@@ -11,8 +11,8 @@
 
 ## Domain and security
 
-- Point the apex domain `alwadizhourconsultancy.com` to the published Sites targets.
-- Add the required redirect from `www` to the apex domain.
+- Add the exact apex and `www` records in `docs/DNS_CHECKLIST.md`. Both names are already attached to Sites and are waiting for DNS.
+- Keep the apex domain canonical and redirect `www` to the apex domain after certificate activation.
 - Confirm HTTPS and the final certificate before enabling long duration HSTS.
 - Recheck the Content Security Policy after any future analytics, maps or form provider is added.
 

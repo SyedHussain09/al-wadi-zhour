@@ -1,11 +1,14 @@
 import Image from 'next/image';
-import Link from 'next/link';
-import { BUSINESS, SOCIAL_LINKS, type Locale } from '@/config/business';
+import { BUSINESS, COMPLIANCE, SOCIAL_LINKS, type Locale } from '@/config/business';
 import type { SiteContent } from '@/content/types';
 import { buildWhatsAppUrl } from '@/lib/whatsapp';
+import { FooterLanguageSwitch } from '@/components/FooterLanguageSwitch';
+import { TrackedLink } from '@/components/TrackedLink';
 
 export function SiteFooter({ locale, content }: { locale: Locale; content: SiteContent }) {
-  const verifiedSocials = Object.entries(SOCIAL_LINKS).filter(([, account]) => account.verified);
+  const verifiedSocials = COMPLIANCE.socialProfilesVerified
+    ? Object.entries(SOCIAL_LINKS).filter(([, account]) => account.verified)
+    : [];
   return (
     <footer className="site-footer" data-inert-when-menu>
       <div className="footer-main">
@@ -16,21 +19,22 @@ export function SiteFooter({ locale, content }: { locale: Locale; content: SiteC
         <div className="footer-links">
           <div>
             <h2>{content.footer.explore}</h2>
-            <Link href={`/${locale}/manpower`}>{content.nav.manpower}</Link>
-            <Link href={`/${locale}/travel`}>{content.nav.travel}</Link>
-            <Link href={`/${locale}/about`}>{content.nav.about}</Link>
+            <a href={`/${locale}/manpower`}>{content.nav.manpower}</a>
+            <a href={`/${locale}/travel`}>{content.nav.travel}</a>
+            <a href={`/${locale}/about`}>{content.nav.about}</a>
           </div>
           <div>
             <h2>{content.footer.contact}</h2>
-            <a dir="ltr" href={BUSINESS.telephoneLink}>{BUSINESS.displayPhone}</a>
-            <a dir="ltr" href={BUSINESS.emailLink}>{BUSINESS.email}</a>
-            <a href={buildWhatsAppUrl({ service: 'general', locale })} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            <TrackedLink dir="ltr" href={BUSINESS.telephoneLink} event="phone_clicked" locale={locale} external>{BUSINESS.displayPhone}</TrackedLink>
+            <TrackedLink dir="ltr" href={BUSINESS.emailLink} event="email_clicked" locale={locale} external>{BUSINESS.email}</TrackedLink>
+            <TrackedLink href={buildWhatsAppUrl({ service: 'general', locale })} event="whatsapp_clicked" locale={locale} service="general" external newTab>{content.nav.whatsapp}</TrackedLink>
           </div>
           <div>
             <h2>{content.footer.legal}</h2>
-            <Link href={`/${locale}/privacy`}>{content.footer.privacy}</Link>
-            <Link href={`/${locale}/terms`}>{content.footer.terms}</Link>
-            <Link href={`/${locale}/contact`}>{content.nav.contact}</Link>
+            <a href={`/${locale}/privacy`}>{content.footer.privacy}</a>
+            <a href={`/${locale}/terms`}>{content.footer.terms}</a>
+            <a href={`/${locale}/contact`}>{content.nav.contact}</a>
+            <FooterLanguageSwitch locale={locale} label={content.nav.switchLanguage} />
           </div>
         </div>
       </div>

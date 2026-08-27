@@ -7,6 +7,7 @@ import { ServicePage } from '@/components/ServicePage';
 import { AboutPage } from '@/components/AboutPage';
 import { ContactPage } from '@/components/ContactPage';
 import { LegalPage } from '@/components/LegalPage';
+import { BreadcrumbStructuredData } from '@/components/StructuredData';
 
 export function generateStaticParams() {
   return ['en', 'ar'].flatMap((locale) => PAGE_SLUGS.map((page) => ({ locale, page })));
@@ -53,10 +54,20 @@ export default async function LocalizedPage({ params }: { params: Promise<{ loca
   const { locale, page } = await params;
   if (!isLocale(locale) || !isPageSlug(page)) notFound();
   const content = CONTENT[locale];
-  if (page === 'manpower') return <ServicePage locale={locale} content={content} service="workforce" />;
-  if (page === 'travel') return <ServicePage locale={locale} content={content} service="travel" />;
-  if (page === 'about') return <AboutPage locale={locale} content={content} />;
-  if (page === 'contact') return <ContactPage locale={locale} content={content} />;
-  if (page === 'privacy' || page === 'terms') return <LegalPage locale={locale} content={content} page={page} />;
-  notFound();
+  const labels = {
+    manpower: content.nav.manpower,
+    travel: content.nav.travel,
+    about: content.nav.about,
+    contact: content.nav.contact,
+    privacy: content.footer.privacy,
+    terms: content.footer.terms,
+  } as const;
+  let rendered;
+  if (page === 'manpower') rendered = <ServicePage locale={locale} content={content} service="workforce" />;
+  else if (page === 'travel') rendered = <ServicePage locale={locale} content={content} service="travel" />;
+  else if (page === 'about') rendered = <AboutPage locale={locale} content={content} />;
+  else if (page === 'contact') rendered = <ContactPage locale={locale} content={content} />;
+  else if (page === 'privacy' || page === 'terms') rendered = <LegalPage locale={locale} content={content} page={page} />;
+  else notFound();
+  return <>{rendered}<BreadcrumbStructuredData locale={locale} page={page} label={labels[page]} /></>;
 }

@@ -35,7 +35,9 @@ for source_name, output_name in ASSETS.items():
     convert(source_name, output_name)
 
 logo = Image.open(SOURCE / "al wadi logo.png").convert("RGB")
-mark = logo.crop((110, 45, 1145, 1010))
+# The supplied artwork is a vertical lockup. Icons use only its complete symbol,
+# never a crop that includes a severed piece of the wordmark.
+mark = logo.crop((225, 55, 1035, 895))
 mark = ImageOps.contain(mark, (900, 900), Image.Resampling.LANCZOS)
 
 for size, name, padding in [
@@ -50,7 +52,7 @@ for size, name, padding in [
     canvas.paste(fitted, ((size - fitted.width) // 2, (size - fitted.height) // 2))
     canvas.save(ROOT / "public" / name, "PNG", optimize=True)
 
-favicon = Image.open(ROOT / "public" / "icon-48.png")
+favicon = Image.open(ROOT / "public" / "icon-512.png")
 favicon.save(ROOT / "public" / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
 
 print(f"Processed {len(ASSETS)} site images and 6 identity assets")

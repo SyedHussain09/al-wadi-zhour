@@ -13,6 +13,7 @@ export type SafeEventName =
   | 'contact_form_validation_error'
   | 'contact_form_completed'
   | 'language_switched'
+  | 'testimonial_manually_changed'
   | 'faq_opened';
 
 export interface SafeEventDetail {

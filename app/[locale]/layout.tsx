@@ -39,11 +39,11 @@ export default async function LocaleLayout({ children, params }: Readonly<{ chil
     <html lang={locale} dir={content.direction}>
       <body className={`locale-${locale}`}>
         <Suspense fallback={<div className="header-fallback" />}><SiteHeader locale={locale} content={content} /></Suspense>
-        <main id="main-content" data-page-content>{children}</main>
+        <main id="main-content" tabIndex={-1} data-page-content data-inert-when-menu>{children}</main>
         <SiteFooter locale={locale} content={content} />
         <WhatsAppLauncher locale={locale} content={content} />
         <MotionObserver />
-        <StructuredData locale={locale} />
+        <StructuredData />
       </body>
     </html>
   );

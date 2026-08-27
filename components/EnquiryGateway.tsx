@@ -1,15 +1,35 @@
 'use client';
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { BUSINESS, type Locale, type ServiceKind } from '@/config/business';
 import type { SiteContent } from '@/content/types';
-import { buildWhatsAppUrl, type TravelValues, type WorkforceValues } from '@/lib/whatsapp';
+import {
+  buildWhatsAppUrl,
+  type GeneralValues,
+  type TravelValues,
+  type WorkforceValues,
+} from '@/lib/whatsapp';
 import { trackSafeEvent } from '@/lib/analytics';
+import { sequenceNumber } from '@/lib/locale';
 
 interface EnquiryGatewayProps {
   locale: Locale;
   content: SiteContent;
   defaultService?: ServiceKind;
+}
+
+const SERVICE_ORDER: ServiceKind[] = ['workforce', 'travel', 'general'];
+const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+
+function normalizeDigits(value: string) {
+  return value.replace(/[٠-٩]/g, (digit) => String(ARABIC_DIGITS.indexOf(digit)));
+}
+
+function todayIso() {
+  const date = new Date();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 export function EnquiryGateway({ locale, content, defaultService = 'workforce' }: EnquiryGatewayProps) {
@@ -20,6 +40,7 @@ export function EnquiryGateway({ locale, content, defaultService = 'workforce' }
   const [status, setStatus] = useState('');
   const started = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     const requestedService = new URLSearchParams(window.location.search).get('service');
@@ -30,15 +51,24 @@ export function EnquiryGateway({ locale, content, defaultService = 'workforce' }
   }, []);
 
   const emirates = BUSINESS.coverage[locale];
-  const generalUrl = useMemo(() => buildWhatsAppUrl({ service: 'general', locale }), [locale]);
+  const arrow = locale === 'ar' ? '↖' : '↗';
+  const optionLabel = (value: ServiceKind) => value === 'workforce'
+    ? content.enquiry.workforce
+    : value === 'travel'
+      ? content.enquiry.travel
+      : content.enquiry.general;
 
   function update(name: string, value: string) {
     setValues((current) => ({ ...current, [name]: value }));
     setErrors((current) => {
       const next = { ...current };
       delete next[name];
+      if (name === 'phone' || name === 'email') delete next.preferredContact;
+      if (name === 'departureDate') delete next.returnDate;
       return next;
     });
+    setReadyUrl('');
+    setStatus('');
     if (!started.current) {
       started.current = true;
       trackSafeEvent('contact_form_started', { locale, service, pagePath: window.location.pathname });
@@ -53,19 +83,57 @@ export function EnquiryGateway({ locale, content, defaultService = 'workforce' }
     trackSafeEvent('service_path_selected', { locale, service: next, pagePath: window.location.pathname });
   }
 
+  function moveTab(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let nextIndex = index;
+    const visualNext = locale === 'ar' ? -1 : 1;
+    if (event.key === 'ArrowRight') nextIndex = (index + visualNext + SERVICE_ORDER.length) % SERVICE_ORDER.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - visualNext + SERVICE_ORDER.length) % SERVICE_ORDER.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = SERVICE_ORDER.length - 1;
+    else return;
+    event.preventDefault();
+    chooseService(SERVICE_ORDER[nextIndex]);
+    tabRefs.current[nextIndex]?.focus();
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextErrors: Record<string, string> = {};
+    const required = (name: string) => {
+      if (!values[name]?.trim()) nextErrors[name] = content.enquiry.required;
+    };
+
+    required('fullName');
     if (service === 'workforce') {
-      if (!values.emirate?.trim()) nextErrors.emirate = content.enquiry.required;
-      if (!values.role?.trim()) nextErrors.role = content.enquiry.required;
-      if (values.count && (!/^\d+$/.test(values.count) || Number(values.count) < 1)) nextErrors.count = content.enquiry.required;
+      required('emirate');
+      required('roles');
+      required('count');
+      const count = normalizeDigits(values.count ?? '');
+      if (count && (!/^\d+$/.test(count) || Number(count) < 1)) nextErrors.count = content.enquiry.required;
     }
     if (service === 'travel') {
-      if (!values.origin?.trim()) nextErrors.origin = content.enquiry.required;
-      if (!values.destination?.trim()) nextErrors.destination = content.enquiry.required;
-      if (values.travellers && (!/^\d+$/.test(values.travellers) || Number(values.travellers) < 1)) nextErrors.travellers = content.enquiry.required;
+      required('origin');
+      required('destination');
+      required('adults');
+      const adults = normalizeDigits(values.adults ?? '');
+      const children = normalizeDigits(values.children ?? '');
+      if (adults && (!/^\d+$/.test(adults) || Number(adults) < 1)) nextErrors.adults = content.enquiry.required;
+      if (children && (!/^\d+$/.test(children) || Number(children) < 0)) nextErrors.children = content.enquiry.required;
+      const today = todayIso();
+      if (values.departureDate && values.departureDate < today) nextErrors.departureDate = content.enquiry.datePast;
+      if (values.returnDate && values.returnDate < today) nextErrors.returnDate = content.enquiry.datePast;
+      if (values.returnDate && values.departureDate && values.returnDate < values.departureDate) nextErrors.returnDate = content.enquiry.dateOrder;
     }
+    if (service === 'general') required('message');
+
+    const phone = normalizeDigits(values.phone?.trim() ?? '');
+    const email = values.email?.trim() ?? '';
+    if (!phone && !email) nextErrors.phone = content.enquiry.contactRequired;
+    if (phone && !/^[+\d][\d\s().]{6,21}$/.test(phone)) nextErrors.phone = content.enquiry.invalidPhone;
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) nextErrors.email = content.enquiry.invalidEmail;
+    if (values.preferredContact === 'email' && !email) nextErrors.preferredContact = content.enquiry.contactRequired;
+    if ((values.preferredContact === 'whatsapp' || values.preferredContact === 'phone') && !phone) nextErrors.preferredContact = content.enquiry.contactRequired;
+
     if (Object.keys(nextErrors).length) {
       setErrors(nextErrors);
       setStatus('');
@@ -74,116 +142,226 @@ export function EnquiryGateway({ locale, content, defaultService = 'workforce' }
       return;
     }
 
-    const serviceValues: WorkforceValues | TravelValues = service === 'workforce'
-      ? { emirate: values.emirate, role: values.role, count: values.count, startDate: values.startDate }
-      : { origin: values.origin, destination: values.destination, travellers: values.travellers, dates: values.dates, support: values.support };
+    const shared = {
+      fullName: values.fullName,
+      phone,
+      email: values.email,
+      preferredContact: values.preferredContact,
+    };
+    let serviceValues: WorkforceValues | TravelValues | GeneralValues;
+    if (service === 'workforce') {
+      serviceValues = {
+        ...shared,
+        company: values.company,
+        emirate: values.emirate,
+        industry: values.industry,
+        roles: values.roles,
+        count: normalizeDigits(values.count ?? ''),
+        startDate: values.startDate,
+        duration: values.duration,
+        additionalRequirements: values.additionalRequirements,
+      };
+    } else if (service === 'travel') {
+      serviceValues = {
+        ...shared,
+        origin: values.origin,
+        destination: values.destination,
+        departureDate: values.departureDate,
+        returnDate: values.returnDate,
+        adults: normalizeDigits(values.adults ?? ''),
+        children: normalizeDigits(values.children ?? ''),
+        tripType: values.tripType,
+        support: values.support,
+        budget: values.budget,
+        notes: values.notes,
+      };
+    } else {
+      serviceValues = { ...shared, message: values.message };
+    }
+
     const url = buildWhatsAppUrl({ service, locale, values: serviceValues });
     setReadyUrl(url);
     setStatus(content.enquiry.status);
     trackSafeEvent('contact_form_completed', { locale, service, pagePath: window.location.pathname });
-    trackSafeEvent('whatsapp_clicked', { locale, service, pagePath: window.location.pathname });
-    window.open(url, '_blank', 'noopener,noreferrer');
+    const opened = window.open(url, '_blank', 'noopener,noreferrer');
+    if (opened) {
+      opened.opener = null;
+      trackSafeEvent('whatsapp_clicked', { locale, service, pagePath: window.location.pathname });
+    }
   }
 
-  const fieldError = (name: string) => errors[name] ? <span className="field-error" id={`${name}-error`}>{errors[name]}</span> : null;
+  const fieldError = (name: string) => errors[name]
+    ? <span className="field-error" id={`${service}-${name}-error`}>{errors[name]}</span>
+    : null;
+  const describedBy = (name: string, hint?: string) => {
+    const ids = [hint, errors[name] ? `${service}-${name}-error` : ''].filter(Boolean);
+    return ids.length ? ids.join(' ') : undefined;
+  };
+  const optional = <small>{content.enquiry.optional}</small>;
+  const requiredMark = <small className="required-mark">{content.enquiry.requiredLabel}</small>;
+  const contactGuidanceId = `${service}-contact-guidance`;
 
   return (
     <div className="enquiry-gateway">
       <div className="enquiry-tabs" role="tablist" aria-label={content.enquiry.tabsLabel}>
-        {(['workforce', 'travel', 'general'] as ServiceKind[]).map((item) => (
+        {SERVICE_ORDER.map((item, index) => (
           <button
             key={item}
+            ref={(node) => { tabRefs.current[index] = node; }}
             type="button"
             role="tab"
+            id={`enquiry-tab-${item}`}
             aria-selected={service === item}
             aria-controls="enquiry-panel"
+            tabIndex={service === item ? 0 : -1}
             onClick={() => chooseService(item)}
+            onKeyDown={(event) => moveTab(event, index)}
           >
-            <span aria-hidden="true">{item === 'workforce' ? '01' : item === 'travel' ? '02' : '03'}</span>
-            {item === 'workforce' ? content.enquiry.workforce : item === 'travel' ? content.enquiry.travel : content.enquiry.general}
+            <span aria-hidden="true">{sequenceNumber(locale, index + 1)}</span>
+            {optionLabel(item)}
           </button>
         ))}
       </div>
 
-      <div id="enquiry-panel" role="tabpanel" className={`enquiry-panel service-${service}`}>
-        {service === 'general' ? (
-          <div className="general-enquiry">
-            <div>
-              <p className="micro-label">{content.enquiry.general}</p>
-              <h3>{content.whatsapp.general}</h3>
-              <p>{content.common.externalWhatsApp}</p>
-            </div>
-            <a className="button button-ink" href={generalUrl} target="_blank" rel="noopener noreferrer">{content.enquiry.generalAction}<span aria-hidden="true">↗</span></a>
-          </div>
-        ) : (
-          <form onSubmit={submit} noValidate>
-            {Object.keys(errors).length > 0 && (
-              <div ref={errorRef} className="error-summary" role="alert" tabIndex={-1}>{content.enquiry.required}</div>
+      <div id="enquiry-panel" role="tabpanel" aria-labelledby={`enquiry-tab-${service}`} className={`enquiry-panel service-${service}`}>
+        <form onSubmit={submit} noValidate>
+          {Object.keys(errors).length > 0 && (
+            <div ref={errorRef} className="error-summary" role="alert" tabIndex={-1}>{content.enquiry.required}</div>
+          )}
+
+          <div className="field-grid">
+            <label>
+              <span>{content.enquiry.fullName} {requiredMark}</span>
+              <input name="fullName" required aria-required="true" value={values.fullName ?? ''} onChange={(event) => update('fullName', event.target.value)} maxLength={100} autoComplete="name" aria-invalid={Boolean(errors.fullName)} aria-describedby={describedBy('fullName')} />
+              {fieldError('fullName')}
+            </label>
+
+            {service === 'workforce' && (
+              <>
+                <label>
+                  <span>{content.enquiry.emirate} {requiredMark}</span>
+                  <select name="emirate" required aria-required="true" value={values.emirate ?? ''} onChange={(event) => update('emirate', event.target.value)} aria-invalid={Boolean(errors.emirate)} aria-describedby={describedBy('emirate')}>
+                    <option value="">{content.enquiry.choose}</option>
+                    {emirates.map((emirate) => <option key={emirate} value={emirate}>{emirate}</option>)}
+                  </select>
+                  {fieldError('emirate')}
+                </label>
+                <label>
+                  <span>{content.enquiry.roles} {requiredMark}</span>
+                  <input name="roles" required aria-required="true" value={values.roles ?? ''} onChange={(event) => update('roles', event.target.value)} maxLength={120} autoComplete="organization-title" aria-invalid={Boolean(errors.roles)} aria-describedby={describedBy('roles')} />
+                  {fieldError('roles')}
+                </label>
+                <label>
+                  <span>{content.enquiry.count} {requiredMark}</span>
+                  <input name="count" type="text" inputMode="numeric" pattern="[0-9٠-٩]*" required aria-required="true" value={values.count ?? ''} onChange={(event) => update('count', event.target.value)} aria-invalid={Boolean(errors.count)} aria-describedby={describedBy('count')} />
+                  {fieldError('count')}
+                </label>
+              </>
             )}
-            <div className="field-grid">
-              {service === 'workforce' ? (
-                <>
-                  <label>
-                    <span>{content.enquiry.emirate}</span>
-                    <select name="emirate" value={values.emirate ?? ''} onChange={(event) => update('emirate', event.target.value)} aria-invalid={Boolean(errors.emirate)} aria-describedby={errors.emirate ? 'emirate-error' : undefined}>
-                      <option value="">{locale === 'ar' ? 'اختر الإمارة' : 'Choose an Emirate'}</option>
-                      {emirates.map((emirate) => <option key={emirate} value={emirate}>{emirate}</option>)}
-                    </select>
-                    {fieldError('emirate')}
-                  </label>
-                  <label>
-                    <span>{content.enquiry.role}</span>
-                    <input name="role" value={values.role ?? ''} onChange={(event) => update('role', event.target.value)} maxLength={120} autoComplete="organization-title" aria-invalid={Boolean(errors.role)} aria-describedby={errors.role ? 'role-error' : undefined} />
-                    {fieldError('role')}
-                  </label>
-                  <label>
-                    <span>{content.enquiry.count}</span>
-                    <input name="count" type="number" min="1" inputMode="numeric" value={values.count ?? ''} onChange={(event) => update('count', event.target.value)} aria-invalid={Boolean(errors.count)} aria-describedby={errors.count ? 'count-error' : undefined} />
-                    {fieldError('count')}
-                  </label>
-                  <label>
-                    <span>{content.enquiry.startDate}</span>
-                    <input name="startDate" type="date" value={values.startDate ?? ''} onChange={(event) => update('startDate', event.target.value)} />
-                  </label>
-                </>
-              ) : (
-                <>
-                  <label>
-                    <span>{content.enquiry.origin}</span>
-                    <input name="origin" value={values.origin ?? ''} onChange={(event) => update('origin', event.target.value)} maxLength={120} autoComplete="address-level2" aria-invalid={Boolean(errors.origin)} aria-describedby={errors.origin ? 'origin-error' : undefined} />
-                    {fieldError('origin')}
-                  </label>
-                  <label>
-                    <span>{content.enquiry.destination}</span>
-                    <input name="destination" value={values.destination ?? ''} onChange={(event) => update('destination', event.target.value)} maxLength={120} autoComplete="off" aria-invalid={Boolean(errors.destination)} aria-describedby={errors.destination ? 'destination-error' : undefined} />
-                    {fieldError('destination')}
-                  </label>
-                  <label>
-                    <span>{content.enquiry.travellers}</span>
-                    <input name="travellers" type="number" min="1" inputMode="numeric" value={values.travellers ?? ''} onChange={(event) => update('travellers', event.target.value)} aria-invalid={Boolean(errors.travellers)} aria-describedby={errors.travellers ? 'travellers-error' : undefined} />
-                    {fieldError('travellers')}
-                  </label>
-                  <label>
-                    <span>{content.enquiry.dates}</span>
-                    <input name="dates" value={values.dates ?? ''} onChange={(event) => update('dates', event.target.value)} maxLength={80} placeholder={locale === 'ar' ? 'مثال: 10 إلى 18 ديسمبر' : 'Example: 10 to 18 December'} />
-                  </label>
-                  <label className="wide-field">
-                    <span>{content.enquiry.support}</span>
-                    <select name="support" value={values.support ?? ''} onChange={(event) => update('support', event.target.value)}>
-                      <option value="">{locale === 'ar' ? 'اختر نوع الدعم' : 'Choose support'}</option>
-                      {(locale === 'ar' ? ['استشارة سفر', 'رحلات وفندق', 'نقل من المطار', 'تخطيط رحلة كاملة'] : ['Travel consultation', 'Flights and hotel', 'Airport transfer', 'Complete trip planning']).map((option) => <option key={option} value={option}>{option}</option>)}
-                    </select>
-                  </label>
-                </>
-              )}
-            </div>
-            <div className="enquiry-submit">
-              <p>{content.common.externalWhatsApp}</p>
-              <button className={`button ${service === 'workforce' ? 'button-emerald' : 'button-blue'}`} type="submit">{content.enquiry.continue}<span aria-hidden="true">↗</span></button>
-            </div>
-            {status && <p className="form-status" role="status">{status} {readyUrl && <a href={readyUrl} target="_blank" rel="noopener noreferrer">{content.enquiry.continue}</a>}</p>}
-          </form>
-        )}
+
+            {service === 'travel' && (
+              <>
+                <label>
+                  <span>{content.enquiry.origin} {requiredMark}</span>
+                  <input name="origin" required aria-required="true" value={values.origin ?? ''} onChange={(event) => update('origin', event.target.value)} maxLength={100} autoComplete="address-level2" aria-invalid={Boolean(errors.origin)} aria-describedby={describedBy('origin')} />
+                  {fieldError('origin')}
+                </label>
+                <label>
+                  <span>{content.enquiry.destination} {requiredMark}</span>
+                  <input name="destination" required aria-required="true" value={values.destination ?? ''} onChange={(event) => update('destination', event.target.value)} maxLength={100} aria-invalid={Boolean(errors.destination)} aria-describedby={describedBy('destination')} />
+                  {fieldError('destination')}
+                </label>
+                <label>
+                  <span>{content.enquiry.adults} {requiredMark}</span>
+                  <input name="adults" type="text" inputMode="numeric" pattern="[0-9٠-٩]*" required aria-required="true" value={values.adults ?? ''} onChange={(event) => update('adults', event.target.value)} aria-invalid={Boolean(errors.adults)} aria-describedby={describedBy('adults')} />
+                  {fieldError('adults')}
+                </label>
+              </>
+            )}
+
+            {service === 'general' && (
+              <label className="wide-field">
+                <span>{content.enquiry.message} {requiredMark}</span>
+                <textarea name="message" required aria-required="true" rows={4} value={values.message ?? ''} onChange={(event) => update('message', event.target.value)} maxLength={500} aria-invalid={Boolean(errors.message)} aria-describedby={describedBy('message')} />
+                {fieldError('message')}
+              </label>
+            )}
+
+            <p className="contact-guidance wide-field" id={contactGuidanceId}>{content.enquiry.contactChoice}</p>
+            <label>
+              <span>{content.enquiry.phone}</span>
+              <input name="phone" dir="ltr" type="tel" value={values.phone ?? ''} onChange={(event) => update('phone', event.target.value)} maxLength={24} autoComplete="tel" aria-invalid={Boolean(errors.phone)} aria-describedby={describedBy('phone', contactGuidanceId)} />
+              {fieldError('phone')}
+            </label>
+            <label>
+              <span>{content.enquiry.email}</span>
+              <input name="email" dir="ltr" type="email" value={values.email ?? ''} onChange={(event) => update('email', event.target.value)} maxLength={120} autoComplete="email" aria-invalid={Boolean(errors.email)} aria-describedby={describedBy('email', contactGuidanceId)} />
+              {fieldError('email')}
+            </label>
+            <label className="wide-field">
+              <span>{content.enquiry.preferredContact} {optional}</span>
+              <select name="preferredContact" value={values.preferredContact ?? ''} onChange={(event) => update('preferredContact', event.target.value)} aria-invalid={Boolean(errors.preferredContact)} aria-describedby={describedBy('preferredContact')}>
+                <option value="">{content.enquiry.choose}</option>
+                <option value="whatsapp">{content.enquiry.contactWhatsApp}</option>
+                <option value="phone">{content.enquiry.contactPhone}</option>
+                <option value="email">{content.enquiry.contactEmail}</option>
+              </select>
+              {fieldError('preferredContact')}
+            </label>
+          </div>
+
+          {service !== 'general' && (
+            <details className="more-fields">
+              <summary><span>{content.enquiry.moreDetails}</span><small>{content.enquiry.optional}</small></summary>
+              <div className="field-grid">
+                {service === 'workforce' ? (
+                  <>
+                    <label><span>{content.enquiry.company}</span><input name="company" value={values.company ?? ''} onChange={(event) => update('company', event.target.value)} maxLength={120} autoComplete="organization" /></label>
+                    <label><span>{content.enquiry.industry}</span><input name="industry" value={values.industry ?? ''} onChange={(event) => update('industry', event.target.value)} maxLength={120} /></label>
+                    <label><span>{content.enquiry.startDate}</span><input name="startDate" type="date" value={values.startDate ?? ''} onChange={(event) => update('startDate', event.target.value)} /></label>
+                    <label><span>{content.enquiry.duration}</span><input name="duration" value={values.duration ?? ''} onChange={(event) => update('duration', event.target.value)} maxLength={80} /></label>
+                    <label className="wide-field"><span>{content.enquiry.additionalRequirements}</span><textarea name="additionalRequirements" rows={4} value={values.additionalRequirements ?? ''} onChange={(event) => update('additionalRequirements', event.target.value)} maxLength={500} /></label>
+                  </>
+                ) : (
+                  <>
+                    <label><span>{content.enquiry.departureDate}</span><input name="departureDate" type="date" value={values.departureDate ?? ''} onChange={(event) => update('departureDate', event.target.value)} aria-invalid={Boolean(errors.departureDate)} aria-describedby={describedBy('departureDate')} />{fieldError('departureDate')}</label>
+                    <label><span>{content.enquiry.returnDate}</span><input name="returnDate" type="date" value={values.returnDate ?? ''} onChange={(event) => update('returnDate', event.target.value)} aria-invalid={Boolean(errors.returnDate)} aria-describedby={describedBy('returnDate')} />{fieldError('returnDate')}</label>
+                    <label><span>{content.enquiry.children}</span><input name="children" type="text" inputMode="numeric" pattern="[0-9٠-٩]*" value={values.children ?? ''} onChange={(event) => update('children', event.target.value)} aria-invalid={Boolean(errors.children)} aria-describedby={describedBy('children')} />{fieldError('children')}</label>
+                    <label>
+                      <span>{content.enquiry.tripType}</span>
+                      <select name="tripType" value={values.tripType ?? ''} onChange={(event) => update('tripType', event.target.value)}>
+                        <option value="">{content.enquiry.choose}</option>
+                        {(locale === 'ar' ? ['ذهاب فقط', 'ذهاب وعودة', 'مدن متعددة', 'مرن'] : ['One way', 'Return', 'Multiple cities', 'Flexible']).map((option) => <option key={option} value={option}>{option}</option>)}
+                      </select>
+                    </label>
+                    <label>
+                      <span>{content.enquiry.support}</span>
+                      <select name="support" value={values.support ?? ''} onChange={(event) => update('support', event.target.value)}>
+                        <option value="">{content.enquiry.choose}</option>
+                        {(locale === 'ar'
+                          ? ['مراجعة استفسار السفر', 'مناقشة المسار والتاريخ', 'مناقشة معلومات الإقامة', 'مناقشة النقل من المطار', 'مناقشة رحلة عائلية', 'مناقشة رحلة عمل']
+                          : ['Travel enquiry review', 'Route and date discussion', 'Stay information discussion', 'Airport transport discussion', 'Family journey discussion', 'Business journey discussion']).map((option) => <option key={option} value={option}>{option}</option>)}
+                      </select>
+                    </label>
+                    <label><span>{content.enquiry.budget}</span><input name="budget" value={values.budget ?? ''} onChange={(event) => update('budget', event.target.value)} maxLength={80} /></label>
+                    <label className="wide-field"><span>{content.enquiry.notes}</span><textarea name="notes" rows={4} value={values.notes ?? ''} onChange={(event) => update('notes', event.target.value)} maxLength={500} /></label>
+                  </>
+                )}
+              </div>
+            </details>
+          )}
+
+          <div className="enquiry-submit">
+            <p>{content.common.externalWhatsApp}</p>
+            <button className={`button ${service === 'travel' ? 'button-blue' : 'button-emerald'}`} type="submit">{content.enquiry.continue}<span aria-hidden="true">{arrow}</span></button>
+          </div>
+          {status && (
+            <p className="form-status" role="status">
+              {status}{' '}
+              {readyUrl && <a href={readyUrl} target="_blank" rel="noopener noreferrer" onClick={() => trackSafeEvent('whatsapp_clicked', { locale, service, pagePath: window.location.pathname })}>{content.enquiry.continue}</a>}
+            </p>
+          )}
+        </form>
       </div>
     </div>
   );
