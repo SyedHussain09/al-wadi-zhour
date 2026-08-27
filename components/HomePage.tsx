@@ -3,7 +3,6 @@ import { ASSETS } from '@/config/assets';
 import { BUSINESS, COMPLIANCE, type Locale } from '@/config/business';
 import type { SiteContent } from '@/content/types';
 import { buildWhatsAppUrl } from '@/lib/whatsapp';
-import { EnquiryGateway } from '@/components/EnquiryGateway';
 import { FAQList } from '@/components/FAQList';
 import { TestimonialCarousel } from '@/components/TestimonialCarousel';
 import { FAQStructuredData } from '@/components/StructuredData';
@@ -51,6 +50,13 @@ export function HomePage({ locale, content }: { locale: Locale; content: SiteCon
         <div className="pathway-grid">
           {content.home.paths.map((path, index) => (
             <a className={`large-path-card ${index === 0 ? 'emerald-path' : 'blue-path'}`} href={`/${locale}/${index === 0 ? 'manpower' : 'travel'}`} key={path.title}>
+              <Image
+                className="path-card-image"
+                src={index === 0 ? ASSETS.workforceRequirement.src : ASSETS.travelConsultation.src}
+                alt=""
+                fill
+                sizes="(max-width: 760px) calc(100vw - 28px), 50vw"
+              />
               <div><span>{sequenceNumber(locale, index + 1)}</span><small>{path.eyebrow}</small></div>
               <h3>{path.title}</h3>
               <p>{path.body}</p>
@@ -64,39 +70,6 @@ export function HomePage({ locale, content }: { locale: Locale; content: SiteCon
         <div><span className="trust-mark" aria-hidden="true">W</span><strong>{content.home.trustTitle}</strong></div>
         <ul>{content.home.trustFacts.map((fact) => <li key={fact}>{fact}</li>)}</ul>
       </aside>
-
-      <section className="journeys-section section-shell" aria-labelledby="journeys-title" data-reveal>
-        <div className="section-intro">
-          <p className="eyebrow dark">{content.home.journeysEyebrow}</p>
-          <h2 id="journeys-title">{content.home.journeysTitle}</h2>
-        </div>
-        <article className="journey-panel workforce-journey">
-          <div className="journey-image">
-            <Image src={ASSETS.workforceRequirement.src} alt={content.home.workforceImageAlt} fill sizes="(max-width: 760px) 100vw, 50vw" />
-            <span aria-hidden="true">{sequenceNumber(locale, 1)}</span>
-          </div>
-          <div className="journey-copy">
-            <p className="micro-label">{content.nav.manpower}</p>
-            <h3>{content.home.workforceTitle}</h3>
-            <p>{content.home.workforceBody}</p>
-            <ol>{content.workforce.steps.map((step, index) => <li key={step.title}><span>{sequenceNumber(locale, index + 1)}</span>{step.title}</li>)}</ol>
-            <a className="text-link" href={`/${locale}/manpower`}>{content.common.viewDetails}<span aria-hidden="true">{arrow}</span></a>
-          </div>
-        </article>
-        <article className="journey-panel travel-journey">
-          <div className="journey-image">
-            <Image src={ASSETS.travelConsultation.src} alt={content.home.travelImageAlt} fill sizes="(max-width: 760px) 100vw, 50vw" />
-            <span aria-hidden="true">{sequenceNumber(locale, 2)}</span>
-          </div>
-          <div className="journey-copy">
-            <p className="micro-label">{content.nav.travel}</p>
-            <h3>{content.home.travelTitle}</h3>
-            <p>{content.home.travelBody}</p>
-            <ol>{content.travel.steps.map((step, index) => <li key={step.title}><span>{sequenceNumber(locale, index + 1)}</span>{step.title}</li>)}</ol>
-            <a className="text-link" href={`/${locale}/travel`}>{content.common.viewDetails}<span aria-hidden="true">{arrow}</span></a>
-          </div>
-        </article>
-      </section>
 
       <section className="coverage-section" data-reveal>
         <div className="section-shell coverage-layout">
@@ -120,7 +93,23 @@ export function HomePage({ locale, content }: { locale: Locale; content: SiteCon
           <div><p className="eyebrow dark">{content.home.enquiryEyebrow}</p><h2>{content.home.enquiryTitle}</h2></div>
           <p>{content.home.enquiryBody}</p>
         </div>
-        <EnquiryGateway locale={locale} content={content} />
+        <div className="quick-enquiry-grid" aria-label={content.enquiry.tabsLabel}>
+          <TrackedLink className="quick-enquiry-card workforce-choice" href={`/${locale}/contact?service=workforce`} event="manpower_cta_clicked" locale={locale} service="workforce">
+            <span className="quick-enquiry-index">{sequenceNumber(locale, 1)}</span>
+            <div><p className="micro-label">{content.enquiry.workforce}</p><h3>{content.home.workforceTitle}</h3></div>
+            <b>{content.common.contactUs}<span aria-hidden="true">{arrow}</span></b>
+          </TrackedLink>
+          <TrackedLink className="quick-enquiry-card travel-choice" href={`/${locale}/contact?service=travel`} event="travel_cta_clicked" locale={locale} service="travel">
+            <span className="quick-enquiry-index">{sequenceNumber(locale, 2)}</span>
+            <div><p className="micro-label">{content.enquiry.travel}</p><h3>{content.home.travelTitle}</h3></div>
+            <b>{content.common.contactUs}<span aria-hidden="true">{arrow}</span></b>
+          </TrackedLink>
+          <a className="quick-enquiry-card general-choice" href={`/${locale}/contact?service=general`}>
+            <span className="quick-enquiry-index">{sequenceNumber(locale, 3)}</span>
+            <div><p className="micro-label">{content.enquiry.general}</p><h3>{content.enquiry.generalAction}</h3></div>
+            <b>{content.common.contactUs}<span aria-hidden="true">{arrow}</span></b>
+          </a>
+        </div>
       </section>
 
       {testimonials.length > 0 && <TestimonialCarousel items={testimonials} locale={locale} />}

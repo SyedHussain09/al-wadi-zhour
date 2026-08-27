@@ -76,7 +76,7 @@ export function SiteHeader({ locale, content }: { locale: Locale; content: SiteC
     };
 
     const onResize = () => {
-      if (window.innerWidth >= 960) close(false);
+      if (window.innerWidth >= 1041) close(false);
     };
     document.addEventListener('keydown', onKeyDown);
     window.addEventListener('resize', onResize);

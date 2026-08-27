@@ -57,7 +57,7 @@ export function WhatsAppLauncher({ locale, content }: { locale: Locale; content:
           </a>
         ))}
       </div>
-      <button ref={triggerRef} className="whatsapp-trigger" type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+      <button ref={triggerRef} className="whatsapp-trigger" type="button" aria-label={content.whatsapp.launcher} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
         <span className="whatsapp-glyph" aria-hidden="true">WA</span><span>{content.whatsapp.launcher}</span>
       </button>
     </div>
